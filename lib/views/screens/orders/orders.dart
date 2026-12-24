@@ -9,6 +9,9 @@ import 'package:jewellery_app/models/order_model.dart';
 import 'package:jewellery_app/themes/app_colors.dart';
 import 'package:jewellery_app/themes/app_textstyles.dart';
 import 'package:jewellery_app/utils/price_format.dart';
+import 'package:jewellery_app/views/screens/orders/coupons_dialog.dart';
+import 'package:jewellery_app/views/screens/orders/expected_dialog.dart';
+import 'package:jewellery_app/views/screens/orders/ship_dialog.dart';
 
 /// Customer orders, for the admin only.
 class OrdersScreen extends StatefulWidget {
@@ -65,6 +68,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
+            OutlinedButton.icon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const CouponsDialog(),
+              ),
+              icon: const Icon(Icons.local_offer_outlined, size: 18),
+              label: const Text('Coupons'),
+            ),
             IconButton(
               tooltip: 'Refresh',
               onPressed: loading ? null : _orders.loadOrders,
@@ -90,11 +101,115 @@ class _OrdersScreenState extends State<OrdersScreen> {
 class _OrderCard extends StatelessWidget {
   const _OrderCard({super.key, required this.order});
 
+  static const _late = Color(0xFFC62828);
+
   final OrderModel order;
+
+  /// Asks for the day and then the time.
+  Future<void> _planPickup(BuildContext context) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final old = order.pickup;
+    final day = await showDatePicker(
+      context: context,
+      helpText: 'Day of the pickup',
+      initialDate: old == null || old.isBefore(today) ? today : old,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 60)),
+    );
+    if (day == null || !context.mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      helpText: 'Time of the pickup',
+      initialTime: old == null
+          ? const TimeOfDay(hour: 11, minute: 0)
+          : TimeOfDay.fromDateTime(old),
+    );
+    if (time == null) return;
+    await Get.find<OrderController>().setStatus(
+      order.id,
+      OrderModel.pickupPlanned,
+      pickup: DateTime(day.year, day.month, day.day, time.hour, time.minute),
+    );
+  }
+
+  /// Gives the order to someone of the team. Hidden without delivery people.
+  Widget _riderChoice() {
+    if (!order.isOpen && order.status != OrderModel.pickupPlanned) {
+      return const SizedBox.shrink();
+    }
+    final controller = Get.find<OrderController>();
+
+    return Obx(() {
+      final riders = Map<int, String>.of(controller.riders);
+      if (riders.isEmpty) return const SizedBox.shrink();
+
+      return Row(
+        children: [
+          const Text('Delivery person:'),
+          const SizedBox(width: 12),
+          DropdownButton<int>(
+            // Someone who left the team is not in the list.
+            value: riders.containsKey(order.rider) ? order.rider : 0,
+            items: [
+              const DropdownMenuItem(value: 0, child: Text('Nobody')),
+              for (final rider in riders.entries)
+                DropdownMenuItem(value: rider.key, child: Text(rider.value)),
+            ],
+            onChanged: (rider) {
+              if (rider != null && rider != order.rider) {
+                controller.setRider(order.id, rider);
+              }
+            },
+          ),
+        ],
+      );
+    });
+  }
+
+  /// Expected delivery or pickup, with a button to change it.
+  List<Widget> _dates(BuildContext context) {
+    final expected = order.expected;
+    final pickup = order.pickup;
+    final String text;
+    final VoidCallback change;
+
+    if (order.isOpen) {
+      text = expected == null
+          ? 'No delivery date'
+          : 'Deliver by ${DateFormat('EEE, d MMM').format(expected)}';
+      change = () => showDialog<void>(
+            context: context,
+            builder: (_) => ExpectedDialog(order: order),
+          );
+    } else if (order.status == OrderModel.pickupPlanned && pickup != null) {
+      text = 'Pickup ${DateFormat('EEE, d MMM, h:mm a').format(pickup)}';
+      change = () => _planPickup(context);
+    } else {
+      return const [];
+    }
+
+    return [
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            order.isLate ? '$text (late)' : text,
+            style: TextStyle(
+              color: order.isLate ? _late : null,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          TextButton(onPressed: change, child: const Text('Change')),
+        ],
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isNew = order.status == 'New';
+    final isNew = order.needsAdmin;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -130,16 +245,42 @@ class _OrderCard extends StatelessWidget {
               DropdownButton<String>(
                 value: order.status,
                 items: [
-                  for (final status in OrderModel.statuses)
+                  for (final status in order.choices)
                     DropdownMenuItem(value: status, child: Text(status)),
                 ],
                 onChanged: (status) {
-                  if (status == null || status == order.status) return;
+                  if (status == null) return;
+                  if (status == 'Shipped') {
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) => ShipDialog(order: order),
+                    );
+                    return;
+                  }
+                  if (status == OrderModel.pickupPlanned) {
+                    _planPickup(context);
+                    return;
+                  }
+                  if (status == order.status) return;
                   Get.find<OrderController>().setStatus(order.id, status);
                 },
               ),
             ],
           ),
+          if (order.reason.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SelectableText(
+              order.status != 'Cancelled'
+                  ? 'Reason for the return: ${order.reason}'
+                  : order.reason,
+              style: const TextStyle(
+                color: _late,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          ..._dates(context),
+          _riderChoice(),
           const Divider(height: 28, color: AppColors.divider),
           SelectableText(
             '${order.name}\n+91 ${order.phone}\n${order.address}',
@@ -149,6 +290,13 @@ class _OrderCard extends StatelessWidget {
             const SizedBox(height: 8),
             SelectableText(
               'Map: ${order.mapLink}',
+              style: AppTextStyles.body,
+            ),
+          ],
+          if (order.courier.isNotEmpty || order.tracking.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SelectableText(
+              'Sent with: ${order.courier} ${order.tracking}',
               style: AppTextStyles.body,
             ),
           ],
@@ -169,13 +317,21 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
             ),
-          if (order.delivery > 0)
-            Row(
-              children: [
-                const Expanded(child: Text('Delivery')),
-                Text(formatPrice(order.delivery)),
-              ],
-            ),
+          for (final (name, amount) in [
+            ('Coupon ${order.coupon}', -order.discount),
+            ('Delivery', order.delivery),
+            ('Platform fee', order.platformFee),
+          ])
+            if (amount != 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(name)),
+                    Text(formatPrice(amount)),
+                  ],
+                ),
+              ),
           const SizedBox(height: 6),
           Row(
             children: [
@@ -207,11 +363,35 @@ class _OrderCard extends StatelessWidget {
               FilterChip(
                 label: Text(order.isPaid ? 'Paid' : 'Not paid'),
                 selected: order.isPaid,
-                onSelected: (paid) =>
-                    Get.find<OrderController>().setPaid(order.id, paid),
+                // A payment through Razorpay cannot be changed by hand.
+                onSelected: order.paymentId.isEmpty
+                    ? (paid) =>
+                        Get.find<OrderController>().setPaid(order.id, paid)
+                    : null,
               ),
+              if (order.needsRefund)
+                FilterChip(
+                  label: Text(
+                    order.isRefunded ? 'Money sent back' : 'Send money back',
+                  ),
+                  selected: order.isRefunded,
+                  onSelected: (sent) =>
+                      Get.find<OrderController>().setRefunded(order.id, sent),
+                ),
             ],
           ),
+          if (order.paymentId.isNotEmpty)
+            SelectableText(
+              'Razorpay payment: ${order.paymentId}',
+              style: AppTextStyles.body,
+            )
+          else if (order.paymentUrl.isNotEmpty &&
+              !order.isPaid &&
+              order.status != 'Cancelled')
+            SelectableText(
+              'Payment page for the customer: ${order.paymentUrl}',
+              style: AppTextStyles.body,
+            ),
         ],
       ),
     );

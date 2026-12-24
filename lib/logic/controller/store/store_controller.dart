@@ -9,6 +9,7 @@ import 'package:jewellery_app/logic/controller/category/category_controller.dart
 import 'package:jewellery_app/logic/controller/hero/hero_controller.dart';
 import 'package:jewellery_app/logic/controller/product/product_controller.dart';
 import 'package:jewellery_app/logic/controller/review/review_controller.dart';
+import 'package:jewellery_app/models/coupon_model.dart';
 import 'package:jewellery_app/models/delivery_model.dart';
 import 'package:jewellery_app/services/api_service.dart';
 
@@ -65,8 +66,17 @@ class StoreController extends GetxController {
     Get.find<CategoryController>()
         .showImages(data['categories'] as Map<String, dynamic>);
     Get.find<HeroController>().showImages(data['hero'] as Map<String, dynamic>);
-    Get.find<BagController>().deliveryRule.value =
+    final bag = Get.find<BagController>();
+    bag.deliveryRule.value =
         DeliveryModel.fromJson(data['delivery'] as Map<String, dynamic>?);
+    bag.platformFee.value = data['platformFee'] as int? ?? 0;
+    bag.offers.assignAll([
+      for (final item in data['offers'] as List? ?? [])
+        CouponModel.fromJson(item as Map<String, dynamic>),
+    ]);
+    bag.canPayOnline.value = data['onlinePayment'] as bool? ?? false;
+    bag.deliveryDays.value = data['deliveryDays'] as int? ?? 0;
+    bag.returnDays.value = data['returnDays'] as int? ?? 0;
     Get.find<ReviewController>().showReviews(data['reviews'] as List? ?? []);
   }
 

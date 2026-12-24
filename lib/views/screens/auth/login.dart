@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:jewellery_app/common_widgets/page_layout.dart';
+import 'package:jewellery_app/common_widgets/password_field.dart';
 import 'package:jewellery_app/logic/controller/login/login_controller.dart';
 import 'package:jewellery_app/themes/app_colors.dart';
 import 'package:jewellery_app/themes/app_textstyles.dart';
@@ -95,17 +96,12 @@ class LoginScreen extends GetView<LoginController> {
           ),
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        PasswordField(
           key: const ValueKey('password'),
           controller: controller.password,
           validator: controller.validPassword,
-          obscureText: true,
-          onFieldSubmitted: (_) => controller.submit(),
-          decoration: InputDecoration(
-            labelText: 'Password',
-            helperText: isNew ? 'At least 8 characters' : null,
-            border: const OutlineInputBorder(),
-          ),
+          helperText: isNew ? 'At least 8 characters' : null,
+          onSubmitted: controller.submit,
         ),
         if (error != null) ...[
           const SizedBox(height: 12),

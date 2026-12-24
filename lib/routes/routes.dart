@@ -7,15 +7,20 @@ import 'package:jewellery_app/views/screens/auth/login.dart';
 import 'package:jewellery_app/views/screens/bag/bag.dart';
 import 'package:jewellery_app/views/screens/bulk_add/bulk_add.dart';
 import 'package:jewellery_app/views/screens/checkout/checkout.dart';
+import 'package:jewellery_app/views/screens/deliveries/deliveries.dart';
 import 'package:jewellery_app/views/screens/home/home.dart';
 import 'package:jewellery_app/views/screens/info/about.dart';
 import 'package:jewellery_app/views/screens/info/care.dart';
 import 'package:jewellery_app/views/screens/info/contact.dart';
 import 'package:jewellery_app/views/screens/info/privacy.dart';
 import 'package:jewellery_app/views/screens/info/returns.dart';
+import 'package:jewellery_app/views/screens/my_orders/my_orders.dart';
 import 'package:jewellery_app/views/screens/orders/orders.dart';
 import 'package:jewellery_app/views/screens/product/product.dart';
 import 'package:jewellery_app/views/screens/shop/shop.dart';
+import 'package:jewellery_app/views/screens/stock/stock.dart';
+import 'package:jewellery_app/views/screens/team/team.dart';
+import 'package:jewellery_app/views/screens/track/track.dart';
 import 'package:jewellery_app/views/screens/wishlist/wishlist.dart';
 
 class AppRoutes {
@@ -52,6 +57,18 @@ class AppRoutes {
       page: () => const OrdersScreen(),
     ),
     GetPage(
+      name: Routes.stockScreen,
+      page: () => const StockScreen(),
+    ),
+    GetPage(
+      name: Routes.teamScreen,
+      page: () => const TeamScreen(),
+    ),
+    GetPage(
+      name: Routes.deliveriesScreen,
+      page: () => const DeliveriesScreen(),
+    ),
+    GetPage(
       name: Routes.wishlistScreen,
       page: () => const WishlistScreen(),
     ),
@@ -78,6 +95,14 @@ class AppRoutes {
     GetPage(
       name: Routes.privacyScreen,
       page: () => const PrivacyScreen(),
+    ),
+    GetPage(
+      name: Routes.myOrdersScreen,
+      page: () => const MyOrdersScreen(),
+    ),
+    GetPage(
+      name: Routes.trackScreen,
+      page: () => const TrackScreen(),
     ),
   ];
 }

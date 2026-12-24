@@ -41,26 +41,44 @@ class CategorySection extends StatelessWidget {
                 style: AppTextStyles.body,
               ),
               const SizedBox(height: 32),
-              Obx(
-                () => GridView.count(
-                  crossAxisCount: isWide ? 3 : 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  crossAxisSpacing: isWide ? 24 : 12,
-                  mainAxisSpacing: isWide ? 24 : 12,
-                  childAspectRatio: isWide ? 1.3 : 0.9,
+              Obx(() {
+                final categories = store.categories.toList();
+                final columns = isWide ? 3 : 2;
+                final space = isWide ? 24.0 : 12.0;
+                // Alone in the last row, "View All" is a bar below the cards.
+                final isFull = categories.length % columns == 0;
+
+                return Column(
                   children: [
-                    for (final category in store.categories.toList())
-                      _CategoryCard(
-                        key: ValueKey(category.name),
-                        category: category,
-                        isWide: isWide,
+                    GridView.count(
+                      crossAxisCount: columns,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      crossAxisSpacing: space,
+                      mainAxisSpacing: space,
+                      childAspectRatio: isWide ? 1.3 : 0.9,
+                      children: [
+                        for (final category in categories)
+                          _CategoryCard(
+                            key: ValueKey(category.name),
+                            category: category,
+                            isWide: isWide,
+                          ),
+                        if (!isFull) _AllCard(isWide: isWide),
+                      ],
+                    ),
+                    if (isFull) ...[
+                      SizedBox(height: space),
+                      SizedBox(
+                        height: 76,
+                        width: double.infinity,
+                        child: _AllCard(isWide: isWide, isBar: true),
                       ),
-                    _AllCard(isWide: isWide),
+                    ],
                   ],
-                ),
-              ),
+                );
+              }),
             ],
           ),
         ),
@@ -71,9 +89,12 @@ class CategorySection extends StatelessWidget {
 
 /// Opens the shop with every piece.
 class _AllCard extends StatelessWidget {
-  const _AllCard({required this.isWide});
+  const _AllCard({required this.isWide, this.isBar = false});
 
   final bool isWide;
+
+  /// Low and wide, with the icon next to the text.
+  final bool isBar;
 
   @override
   Widget build(BuildContext context) {
@@ -83,11 +104,16 @@ class _AllCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: openShop,
-        child: Column(
+        child: Flex(
+          direction: isBar ? Axis.horizontal : Axis.vertical,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.diamond_outlined, color: AppColors.gold, size: 40),
-            const SizedBox(height: 12),
+            Icon(
+              Icons.diamond_outlined,
+              color: AppColors.gold,
+              size: isBar ? 28 : 40,
+            ),
+            const SizedBox(width: 12, height: 12),
             Text(
               'View All',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(

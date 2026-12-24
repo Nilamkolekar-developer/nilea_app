@@ -15,7 +15,15 @@ class AuthController extends GetxController {
 
   bool get isLoggedIn => currentUser.value != null;
 
-  bool get isAdmin => currentUser.value?.role == UserRole.admin;
+  UserRole? get _role => currentUser.value?.role;
+
+  /// The admin or a manager. Both can change the shop and see the orders.
+  bool get isAdmin => _role == UserRole.admin || _role == UserRole.manager;
+
+  /// Only the admin, who chooses the team.
+  bool get isOwner => _role == UserRole.admin;
+
+  bool get isDelivery => _role == UserRole.delivery;
 
   @override
   void onInit() {
@@ -78,7 +86,14 @@ class AuthController extends GetxController {
   Future<void> _checkSession() async {
     final token = ApiService.token;
     try {
-      await ApiService.checkLogin();
+      final user = await ApiService.checkLogin();
+      if (ApiService.token != token) return;
+      // The admin may have changed the role since the last visit.
+      if (user['role'] != _role?.name) {
+        final session = {'token': token, 'user': user};
+        _useSession(session);
+        await _storage.write(_sessionKey, session);
+      }
     } on ApiException catch (e) {
       if (e.needsLogin && ApiService.token == token) logout();
     }

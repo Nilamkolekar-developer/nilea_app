@@ -56,7 +56,6 @@ class _MissingNote extends StatelessWidget {
           if (!Get.find<BagController>().deliveryRule.value.isSet)
             'DELIVERY_FEE (server .env)',
           if (ShopInfo.deliveryTime.isEmpty) 'deliveryTime (shop_info.dart)',
-          if (ReturnRules.time.isEmpty) 'time (return_rules.dart)',
           if (ReturnRules.accepted.isEmpty) 'accepted (return_rules.dart)',
           if (ReturnRules.notAccepted.isEmpty) 'notAccepted (return_rules.dart)',
           if (ShopInfo.refundRule.isEmpty) 'refundRule (shop_info.dart)',
@@ -76,7 +75,9 @@ class _Facts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final delivery = Get.find<BagController>().deliveryRule.value;
+      final bag = Get.find<BagController>();
+      final delivery = bag.deliveryRule.value;
+      final returnDays = bag.returnDays.value;
       final facts = [
         if (ShopInfo.deliveryTime.isNotEmpty)
           const _Fact(
@@ -96,12 +97,15 @@ class _Facts extends StatelessWidget {
                     ? 'Free from ${formatPrice(delivery.freeFrom)}'
                     : 'For each order',
           ),
-        if (ReturnRules.time.isNotEmpty)
-          const _Fact(
+        if (returnDays > 0)
+          _Fact(
             icon: Icons.keyboard_return,
             label: 'Returns',
-            value: ReturnRules.time,
-            note: ReturnRules.condition,
+            value: '$returnDays days',
+            note: [
+              'After delivery',
+              if (ReturnRules.condition.isNotEmpty) ReturnRules.condition,
+            ].join('. '),
           ),
       ];
       if (facts.isEmpty) return const SizedBox.shrink();

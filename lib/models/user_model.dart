@@ -17,6 +17,9 @@ class UserModel {
         id: json['id'] as int,
         name: json['name'] as String,
         email: json['email'] as String,
-        role: json['role'] == 'admin' ? UserRole.admin : UserRole.customer,
+        role: UserRole.values.firstWhere(
+          (role) => role.name == json['role'],
+          orElse: () => UserRole.customer,
+        ),
       );
 }

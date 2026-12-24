@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:jewellery_app/common_widgets/app_header.dart';
 import 'package:jewellery_app/common_widgets/app_message.dart';
+import 'package:jewellery_app/common_widgets/delivery_date.dart';
 import 'package:jewellery_app/common_widgets/page_layout.dart';
 import 'package:jewellery_app/common_widgets/product_photo.dart';
 import 'package:jewellery_app/common_widgets/product_tile.dart';
@@ -125,14 +126,21 @@ class _InfoState extends State<_Info> {
       return;
     }
     if (Get.find<BagController>().add(product.id, size: _size)) {
+      final name =
+          _size.isEmpty ? product.name : '${product.name}, size $_size';
+      final day = deliveryDay();
       AppMessage.success(
         'Added to bag',
-        _size.isEmpty ? product.name : '${product.name}, size $_size',
+        day == null ? name : '$name\nOrder today, get it by $day',
       );
     } else {
+      final stock = product.stock;
       AppMessage.info(
         'Bag limit reached',
-        'You can add up to ${BagController.maxQuantity} of each piece.',
+        stock != null && stock < BagController.maxQuantity
+            ? 'Only $stock left, and your bag already has '
+                '${stock == 1 ? 'it' : 'them'}.'
+            : 'You can add up to ${BagController.maxQuantity} of each piece.',
       );
     }
   }
@@ -207,14 +215,26 @@ class _InfoState extends State<_Info> {
             ],
           ),
         ],
-        const SizedBox(height: 32),
+        const SizedBox(height: 20),
+        if (product.isSoldOut || product.isLow)
+          Text(
+            product.isSoldOut
+                ? 'This piece is sold out.'
+                : 'Only ${product.stock} left',
+            style: const TextStyle(
+              color: Color(0xFFC62828),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        if (!product.isSoldOut) const DeliveryDate(),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
               child: ElevatedButton.icon(
-                onPressed: _addToBag,
+                onPressed: product.isSoldOut ? null : _addToBag,
                 icon: const Icon(Icons.shopping_bag_outlined, size: 18),
-                label: const Text('ADD TO BAG'),
+                label: Text(product.isSoldOut ? 'SOLD OUT' : 'ADD TO BAG'),
               ),
             ),
             const SizedBox(width: 12),

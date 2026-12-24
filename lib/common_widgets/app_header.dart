@@ -92,6 +92,15 @@ class AppHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (isAdmin) _OrdersButton(isWide: isWide),
+                    if (auth.isDelivery)
+                      IconButton(
+                        tooltip: 'My Deliveries',
+                        onPressed: () => navigateTo(Routes.deliveriesScreen),
+                        icon: const Icon(
+                          Icons.delivery_dining,
+                          color: AppColors.primary,
+                        ),
+                      ),
                     // A phone has less space, so it shows fewer icons.
                     if (isAdmin && isWide) const SizedBox(width: 8),
                     if (isWide || !isAdmin) const _WishlistIcon(),
@@ -214,7 +223,15 @@ class _AccountMenu extends StatelessWidget {
       ),
       onSelected: (value) {
         if (value == 'orders') {
-          navigateTo(Routes.ordersScreen);
+          navigateTo(
+            auth.isAdmin ? Routes.ordersScreen : Routes.myOrdersScreen,
+          );
+        } else if (value == 'deliveries') {
+          navigateTo(Routes.deliveriesScreen);
+        } else if (value == 'stock') {
+          navigateTo(Routes.stockScreen);
+        } else if (value == 'team') {
+          navigateTo(Routes.teamScreen);
         } else if (value == 'switch') {
           auth.logout();
           openLogin();
@@ -226,15 +243,26 @@ class _AccountMenu extends StatelessWidget {
         PopupMenuItem<String>(
           enabled: false,
           child: Text(
-            auth.isAdmin ? '${user.name} · ${user.role.label}' : user.name,
+            auth.isAdmin || auth.isDelivery
+                ? '${user.name} · ${user.role.label}'
+                : user.name,
           ),
         ),
         const PopupMenuDivider(),
-        if (auth.isAdmin)
+        PopupMenuItem<String>(
+          value: 'orders',
+          child: Text(auth.isAdmin ? 'Orders' : 'My Orders'),
+        ),
+        if (auth.isDelivery)
           const PopupMenuItem<String>(
-            value: 'orders',
-            child: Text('Orders'),
+            value: 'deliveries',
+            child: Text('My Deliveries'),
           ),
+        if (auth.isAdmin)
+          const PopupMenuItem<String>(value: 'stock', child: Text('Stock')),
+        // A manager must not see this.
+        if (auth.isOwner)
+          const PopupMenuItem<String>(value: 'team', child: Text('Team')),
         if (auth.isAdmin)
           const PopupMenuItem<String>(
             value: 'switch',

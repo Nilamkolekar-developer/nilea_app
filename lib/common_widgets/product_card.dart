@@ -62,10 +62,19 @@ class _ProductCardState extends State<ProductCard> {
                         scale: _hovering ? 1.06 : 1,
                         duration: const Duration(milliseconds: 400),
                         curve: Curves.easeOut,
-                        child: ProductPhoto(product: product),
+                        child: Opacity(
+                          opacity: product.isSoldOut ? 0.45 : 1,
+                          child: ProductPhoto(product: product),
+                        ),
                       ),
                     ),
-                    if (product.tag.isNotEmpty)
+                    if (product.isSoldOut)
+                      const Positioned(
+                        top: 12,
+                        left: 12,
+                        child: _Tag('Sold out', color: Color(0xFFC62828)),
+                      )
+                    else if (product.tag.isNotEmpty)
                       Positioned(top: 12, left: 12, child: _Tag(product.tag)),
                     Positioned(
                       top: 8,
@@ -100,13 +109,31 @@ class _ProductCardState extends State<ProductCard> {
                       style: AppTextStyles.caption,
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      formatPrice(product.price),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          formatPrice(product.price),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (product.isLow)
+                          Expanded(
+                            child: Text(
+                              'Only ${product.stock} left',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFFC62828),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -120,9 +147,12 @@ class _ProductCardState extends State<ProductCard> {
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag(this.text);
+  const _Tag(this.text, {this.color});
 
   final String text;
+
+  /// Null uses the color of the tag.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +161,7 @@ class _Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isNew ? AppColors.primary : AppColors.gold,
+        color: color ?? (isNew ? AppColors.primary : AppColors.gold),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -140,7 +170,8 @@ class _Tag extends StatelessWidget {
           fontSize: 10,
           letterSpacing: 1,
           fontWeight: FontWeight.w600,
-          color: isNew ? Colors.white : AppColors.primary,
+          color:
+              isNew || color != null ? Colors.white : AppColors.primary,
         ),
       ),
     );

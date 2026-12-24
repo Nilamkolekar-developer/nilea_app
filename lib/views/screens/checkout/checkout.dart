@@ -4,13 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:jewellery_app/common_widgets/app_header.dart';
 import 'package:jewellery_app/common_widgets/app_message.dart';
-import 'package:jewellery_app/common_widgets/delivery_line.dart';
+import 'package:jewellery_app/common_widgets/coupon_box.dart';
+import 'package:jewellery_app/common_widgets/delivery_date.dart';
 import 'package:jewellery_app/common_widgets/option_card.dart';
 import 'package:jewellery_app/common_widgets/page_layout.dart';
+import 'package:jewellery_app/common_widgets/price_details.dart';
 import 'package:jewellery_app/logic/controller/auth/auth_controller.dart';
 import 'package:jewellery_app/logic/controller/bag/bag_controller.dart';
 import 'package:jewellery_app/logic/controller/order/order_controller.dart';
-import 'package:jewellery_app/models/delivery_model.dart';
+import 'package:jewellery_app/logic/controller/store/store_controller.dart';
 import 'package:jewellery_app/routes/routes_string.dart';
 import 'package:jewellery_app/services/api_service.dart';
 import 'package:jewellery_app/services/location_service.dart';
@@ -19,6 +21,7 @@ import 'package:jewellery_app/themes/app_colors.dart';
 import 'package:jewellery_app/themes/app_textstyles.dart';
 import 'package:jewellery_app/utils/app_constants.dart';
 import 'package:jewellery_app/utils/price_format.dart';
+import 'package:jewellery_app/views/screens/checkout/order_payment.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -36,9 +39,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _pincode = TextEditingController();
   final _note = TextEditingController();
 
-  /// The same for every try, so one order is never saved twice.
-  final _orderKey = '${DateTime.now().microsecondsSinceEpoch}-'
-      '${Random().nextInt(1 << 31)}';
+  /// The same for every try, so one order is never saved twice. It also shows
+  /// the server that this customer placed the order, so it must be secret.
+  String _orderKey = _newKey();
+
+  static String _newKey() {
+    final random = Random.secure();
+    return [
+      for (var i = 0; i < 4; i++) random.nextInt(1 << 31).toRadixString(16),
+    ].join('-');
+  }
 
   /// "latitude,longitude" when the current location is used.
   String _location = '';
@@ -54,7 +64,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// Null until the customer chooses.
   bool? _payOnline;
   bool _sending = false;
-  int? _orderId;
+  PlacedOrder? _order;
+
+  /// True while the placed order waits for the online payment.
+  bool _needsPayment = false;
 
   @override
   void initState() {
@@ -160,7 +173,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
 
     setState(() => _sending = true);
-    final id = await Get.find<OrderController>().placeOrder(
+    final order = await Get.find<OrderController>().placeOrder(
       key: _orderKey,
       name: details.name,
       phone: details.phone,
@@ -169,11 +182,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       payOnline: payOnline,
       note: _note.text.trim(),
     );
-    if (id != null) await SavedDetailsService.save(details);
+    if (order != null) await SavedDetailsService.save(details);
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _orderId = id;
+      _order = order;
+      _needsPayment = order?.payNow ?? false;
+    });
+  }
+
+  /// The money has come, so the order is confirmed.
+  void _paid() {
+    Get.find<BagController>().removeOrdered();
+    setState(() => _needsPayment = false);
+  }
+
+  /// Back to the form with the same bag and details, for a new order.
+  void _chooseAgain() {
+    // The pieces of the dropped order are in stock again.
+    Get.find<StoreController>().load();
+    setState(() {
+      _order = null;
+      _needsPayment = false;
+      _payOnline = null;
+      _orderKey = _newKey();
     });
   }
 
@@ -186,7 +218,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final orderId = _orderId;
+    final order = _order;
 
     return PageLayout(
       children: [
@@ -195,13 +227,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: orderId != null
-                  ? _OrderPlaced(
-                      id: orderId,
-                      phone: _phone.text.trim(),
-                      payOnline: _payOnline ?? false,
-                    )
-                  : _form(),
+              child: order == null
+                  ? _form()
+                  : _needsPayment
+                      ? OrderPayment(
+                          orderId: order.id,
+                          orderKey: _orderKey,
+                          total: order.total,
+                          onPaid: _paid,
+                          onChooseAgain: _chooseAgain,
+                        )
+                      : _OrderPlaced(
+                          order: order,
+                          payOnline: _payOnline ?? false,
+                        ),
             ),
           ),
         ),
@@ -222,20 +261,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'Place Your Order',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'We will call you to confirm your order before sending it.',
-            style: AppTextStyles.body,
-          ),
           const SizedBox(height: 24),
-          Obx(
-            () => _OrderSummary(
-              lines: bag.lines,
-              itemsTotal: bag.itemsTotal,
-              delivery: bag.deliveryRule.value,
-              total: bag.total,
-            ),
-          ),
+          Obx(() => _OrderSummary(lines: bag.selectedLines)),
           const SizedBox(height: 24),
           if (saved != null)
             _SavedDetails(
@@ -273,8 +300,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 OptionCard(
                   icon: Icons.credit_card,
                   title: 'Online payment',
-                  subtitle: 'UPI, card or net banking. We send you a payment '
-                      'link after confirming your order',
+                  subtitle: bag.canPayOnline.value
+                      ? 'UPI, card or net banking. Your order is '
+                          'confirmed after the payment'
+                      : 'UPI, card or net banking. We send you a payment '
+                          'link after the order',
                   selected: _payOnline == true,
                   onTap: () => setState(() => _payOnline = true),
                 ),
@@ -282,11 +312,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             );
           }),
           const SizedBox(height: 24),
+          Obx(
+            () => bag.hasStockProblem
+                ? const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Someone has just bought one of these pieces. Please go '
+                      'back to your bag.',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
           Obx(() {
-            final cannotOrder = bag.count == 0 || bag.needsSize;
+            final cannotOrder = bag.selectedLines.isEmpty ||
+                bag.needsSize ||
+                bag.hasStockProblem;
+            final payNow = _payOnline == true && bag.canPayOnline.value;
             return ElevatedButton(
               onPressed: _sending || cannotOrder ? null : _placeOrder,
-              child: Text(_sending ? 'PLACING ORDER...' : 'PLACE ORDER'),
+              child: Text(
+                _sending
+                    ? 'PLEASE WAIT...'
+                    : payNow
+                        ? 'CONTINUE TO PAYMENT'
+                        : 'PLACE ORDER',
+              ),
             );
           }),
           const SizedBox(height: 8),
@@ -457,17 +508,9 @@ class _SavedDetails extends StatelessWidget {
 }
 
 class _OrderSummary extends StatelessWidget {
-  const _OrderSummary({
-    required this.lines,
-    required this.itemsTotal,
-    required this.delivery,
-    required this.total,
-  });
+  const _OrderSummary({required this.lines});
 
   final List<BagLine> lines;
-  final int itemsTotal;
-  final DeliveryModel delivery;
-  final int total;
 
   @override
   Widget build(BuildContext context) {
@@ -479,7 +522,10 @@ class _OrderSummary extends StatelessWidget {
         border: Border.all(color: AppColors.divider),
       ),
       child: lines.isEmpty
-          ? const Text('Your bag is empty.', style: AppTextStyles.body)
+          ? const Text(
+              'No pieces chosen. Please go back to your bag.',
+              style: AppTextStyles.body,
+            )
           : Column(
               children: [
                 for (final line in lines)
@@ -498,19 +544,10 @@ class _OrderSummary extends StatelessWidget {
                   ),
                 const Divider(color: AppColors.divider),
                 const SizedBox(height: 6),
-                DeliveryLine(rule: delivery, itemsTotal: itemsTotal),
-                Row(
-                  children: [
-                    const Expanded(child: Text('Total')),
-                    Text(
-                      formatPrice(total),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+                const DeliveryDate(),
+                const CouponBox(),
+                const SizedBox(height: 20),
+                const PriceDetails(),
               ],
             ),
     );
@@ -518,18 +555,23 @@ class _OrderSummary extends StatelessWidget {
 }
 
 class _OrderPlaced extends StatelessWidget {
-  const _OrderPlaced({
-    required this.id,
-    required this.phone,
-    required this.payOnline,
-  });
+  const _OrderPlaced({required this.order, required this.payOnline});
 
-  final int id;
-  final String phone;
+  final PlacedOrder order;
   final bool payOnline;
 
   @override
   Widget build(BuildContext context) {
+    final amount = formatPrice(order.total);
+    final String payment;
+    if (order.payNow) {
+      payment = 'We have received your payment of $amount.';
+    } else if (payOnline) {
+      payment = 'We will send you a payment link for $amount.';
+    } else {
+      payment = 'Please pay $amount in cash when you receive it.';
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
@@ -537,26 +579,33 @@ class _OrderPlaced extends StatelessWidget {
           const Icon(Icons.check_circle, size: 72, color: Color(0xFF2E7D32)),
           const SizedBox(height: 20),
           Text(
-            'Thank You for Your Order',
+            // Without a payment page, the link still has to be paid.
+            payOnline && !order.payNow
+                ? 'We Have Your Order'
+                : 'Your Order Is Confirmed',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 12),
           Text(
-            'Order number: $id',
+            'Order number: ${order.id}',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Text(
-            'We will call you on +91 $phone to confirm it. '
-            '${payOnline ? 'Then we will send you the payment link.' : 'Please pay in cash on delivery.'}',
+            'Thank you for shopping with Nila. $payment',
             textAlign: TextAlign.center,
             style: AppTextStyles.body,
           ),
           const SizedBox(height: 28),
           ElevatedButton(
+            onPressed: () => navigateTo(Routes.myOrdersScreen),
+            child: const Text('SEE MY ORDERS'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
             onPressed: () => navigateTo(Routes.homeScreen),
-            child: const Text('BACK TO HOME'),
+            child: const Text('Back to home'),
           ),
         ],
       ),

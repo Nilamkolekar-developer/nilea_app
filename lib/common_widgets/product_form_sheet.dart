@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:jewellery_app/common_widgets/store_image.dart';
 import 'package:jewellery_app/logic/controller/product/product_form_controller.dart';
@@ -128,6 +129,20 @@ class ProductFormSheet extends GetView<ProductFormController> {
                 validator: controller.validPrice,
                 decoration: const InputDecoration(
                   labelText: 'Price (₹)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: controller.stock,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(5),
+                ],
+                decoration: const InputDecoration(
+                  labelText: 'Pieces in stock',
+                  helperText: '0 is sold out. Empty is not counted.',
                   border: OutlineInputBorder(),
                 ),
               ),

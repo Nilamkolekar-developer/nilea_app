@@ -10,6 +10,7 @@ class ProductModel {
     this.image,
     this.tag = '',
     this.collections = const [],
+    this.stock,
   });
 
   final int id;
@@ -27,6 +28,16 @@ class ProductModel {
   /// Materials and styles, such as '1 Gram Gold' and 'Party Wear'.
   final List<String> collections;
 
+  /// Pieces that are left. Null is not counted, so it never sells out.
+  final int? stock;
+
+  static const _lowFrom = 3;
+
+  bool get isSoldOut => stock == 0;
+
+  /// Few are left, so the customer sees the number.
+  bool get isLow => !isSoldOut && (stock ?? _lowFrom + 1) <= _lowFrom;
+
   static const tags = ['', 'New', 'Bestseller'];
 
   String? get imageUrl => image == null ? null : ApiUrls.photo(image!);
@@ -40,6 +51,7 @@ class ProductModel {
         image: image,
         tag: tag,
         collections: collections,
+        stock: stock,
       );
 
   Map<String, dynamic> toJson() => {
@@ -50,6 +62,7 @@ class ProductModel {
         'image': image,
         'tag': tag,
         'collections': collections,
+        'stock': stock,
       };
 
   factory ProductModel.fromJson(Map<String, dynamic> json) => ProductModel(
@@ -61,5 +74,6 @@ class ProductModel {
         image: json['image'] as String?,
         tag: json['tag'] as String? ?? '',
         collections: List<String>.from(json['collections'] as List? ?? []),
+        stock: json['stock'] as int?,
       );
 }

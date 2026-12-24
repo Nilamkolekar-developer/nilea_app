@@ -19,6 +19,8 @@ class AppFooter extends StatelessWidget {
   };
 
   static const _service = {
+    'My Orders': Routes.myOrdersScreen,
+    'Track My Order': Routes.trackScreen,
     'Delivery and Returns': Routes.returnsScreen,
     'Privacy Policy': Routes.privacyScreen,
     'Common Questions': Routes.contactScreen,
@@ -119,7 +121,7 @@ class _Intro extends StatelessWidget {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        NilaLogo(height: 84),
+        NilaLogo(height: 84, onDark: true),
         SizedBox(height: 16),
         Text(
           'Light, pretty pieces for the office, for parties and for every '
@@ -215,7 +217,7 @@ class _Copyright extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      '© ${DateTime.now().year} Nila Jewels. All rights reserved.',
+      '© ${DateTime.now().year} Nila Jewellery. All rights reserved.',
       style: const TextStyle(color: Colors.white70, fontSize: 13),
     );
   }

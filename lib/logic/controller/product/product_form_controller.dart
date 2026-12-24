@@ -30,6 +30,7 @@ class ProductFormController extends GetxController {
   final name = TextEditingController();
   final metal = TextEditingController();
   final price = TextEditingController();
+  final stock = TextEditingController();
   final category = ''.obs;
   final tag = ''.obs;
   final collections = <String>[].obs;
@@ -49,6 +50,7 @@ class ProductFormController extends GetxController {
     name.text = p?.name ?? '';
     metal.text = p?.metal ?? '';
     price.text = p?.price.toString() ?? '';
+    stock.text = p?.stock?.toString() ?? '';
     category.value = p?.category ?? categories.first;
     tag.value = p?.tag ?? '';
     collections.assignAll(p?.collections ?? []);
@@ -80,8 +82,11 @@ class ProductFormController extends GetxController {
         image: product?.image,
         tag: tag.value,
         collections: collections.toList(),
+        // Empty is not counted.
+        stock: int.tryParse(stock.text),
       ),
       isNew: !isEdit,
+      stockBefore: product?.stock,
       newPhoto: newPhoto.value,
     );
     isSaving.value = false;
@@ -103,6 +108,7 @@ class ProductFormController extends GetxController {
     name.dispose();
     metal.dispose();
     price.dispose();
+    stock.dispose();
     super.onClose();
   }
 }

@@ -21,7 +21,7 @@ class DummyDataService {
     CategoryModel(
       'Payal',
       Icons.auto_awesome,
-      dummyPhoto: '$_photos/payal1.jpg',
+      dummyPhoto: '$_photos/payal.jpg',
     ),
     CategoryModel(
       'Mangalsutra',
@@ -32,6 +32,12 @@ class DummyDataService {
       'Jhumke',
       Icons.star_outline,
       dummyPhoto: '$_photos/jhumke.png',
+    ),
+    // Toe rings. The icon shows until there is a photo.
+    CategoryModel(
+      'Jodavi',
+      Icons.all_inclusive,
+      dummyPhoto: '$_photos/jodavi.jpg',
     ),
   ];
 

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:jewellery_app/common_widgets/app_header.dart';
-import 'package:jewellery_app/common_widgets/delivery_line.dart';
+import 'package:jewellery_app/common_widgets/coupon_box.dart';
+import 'package:jewellery_app/common_widgets/delivery_date.dart';
 import 'package:jewellery_app/common_widgets/page_layout.dart';
+import 'package:jewellery_app/common_widgets/price_details.dart';
 import 'package:jewellery_app/common_widgets/product_photo.dart';
 import 'package:jewellery_app/logic/controller/bag/bag_controller.dart';
-import 'package:jewellery_app/models/delivery_model.dart';
 import 'package:jewellery_app/routes/routes_string.dart';
 import 'package:jewellery_app/themes/app_colors.dart';
 import 'package:jewellery_app/themes/app_textstyles.dart';
@@ -37,16 +38,24 @@ class BagScreen extends StatelessWidget {
 
                 final items = Column(
                   children: [
+                    if (lines.length > 1) _SelectAll(lines: lines),
                     for (final line in lines)
-                      _BagItem(key: ValueKey(line.key), line: line),
+                      _BagItem(
+                        key: ValueKey(line.key),
+                        line: line,
+                        problem: bag.stockProblem(line),
+                        canAdd: line.quantity < BagController.maxQuantity &&
+                            bag.hasRoomFor(line.product),
+                        // One piece alone is always ordered.
+                        isSelected:
+                            lines.length > 1 ? bag.isSelected(line) : null,
+                      ),
                   ],
                 );
                 final summary = _Summary(
-                  count: bag.count,
-                  itemsTotal: bag.itemsTotal,
-                  delivery: bag.deliveryRule.value,
-                  total: bag.total,
+                  hasPieces: bag.selectedLines.isNotEmpty,
                   needsSize: bag.needsSize,
+                  hasStockProblem: bag.hasStockProblem,
                 );
 
                 return Column(
@@ -82,10 +91,54 @@ class BagScreen extends StatelessWidget {
   }
 }
 
+/// Ticks or unticks every piece.
+class _SelectAll extends StatelessWidget {
+  const _SelectAll({required this.lines});
+
+  final List<BagLine> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final bag = Get.find<BagController>();
+
+    return Obx(() {
+      final selected = lines.where(bag.isSelected).length;
+      final all = selected == lines.length;
+
+      return CheckboxListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+        controlAffinity: ListTileControlAffinity.leading,
+        activeColor: AppColors.primary,
+        tristate: true,
+        // A line in the box means that only some are ticked.
+        value: all ? true : (selected == 0 ? false : null),
+        onChanged: (_) => bag.selectAll(!all),
+        title: const Text('Select all'),
+        secondary: Text('$selected of ${lines.length} chosen'),
+      );
+    });
+  }
+}
+
 class _BagItem extends StatelessWidget {
-  const _BagItem({super.key, required this.line});
+  const _BagItem({
+    super.key,
+    required this.line,
+    required this.isSelected,
+    required this.problem,
+    required this.canAdd,
+  });
 
   final BagLine line;
+
+  /// "Sold out" or "Only 1 left", or null.
+  final String? problem;
+
+  /// One more is allowed and in stock.
+  final bool canAdd;
+
+  /// Null hides the checkbox.
+  final bool? isSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +157,18 @@ class _BagItem extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (isSelected != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Semantics(
+                label: 'Order ${product.name}',
+                child: Checkbox(
+                  value: isSelected,
+                  activeColor: AppColors.primary,
+                  onChanged: (value) => bag.select(line, value ?? false),
+                ),
+              ),
+            ),
           GestureDetector(
             onTap: () => Get.toNamed(Routes.product(product.id)),
             child: ClipRRect(
@@ -141,6 +206,14 @@ class _BagItem extends StatelessWidget {
                   ],
                 ),
                 Text(product.metal, style: AppTextStyles.caption),
+                if (problem != null)
+                  Text(
+                    problem!,
+                    style: const TextStyle(
+                      color: Color(0xFFC62828),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 if (sizes.isNotEmpty)
                   DropdownButton<String>(
                     value: sizes.contains(line.size) ? line.size : null,
@@ -176,7 +249,7 @@ class _BagItem extends StatelessWidget {
                         Text('${line.quantity}'),
                         IconButton(
                           tooltip: 'One more',
-                          onPressed: line.quantity < BagController.maxQuantity
+                          onPressed: canAdd
                               ? () => bag.add(product.id, size: line.size)
                               : null,
                           icon: const Icon(Icons.add_circle_outline),
@@ -200,18 +273,15 @@ class _BagItem extends StatelessWidget {
 
 class _Summary extends StatelessWidget {
   const _Summary({
-    required this.count,
-    required this.itemsTotal,
-    required this.delivery,
-    required this.total,
+    required this.hasPieces,
     required this.needsSize,
+    required this.hasStockProblem,
   });
 
-  final int count;
-  final int itemsTotal;
-  final DeliveryModel delivery;
-  final int total;
+  /// At least one piece is ticked.
+  final bool hasPieces;
   final bool needsSize;
+  final bool hasStockProblem;
 
   @override
   Widget build(BuildContext context) {
@@ -225,29 +295,12 @@ class _Summary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '$count ${count == 1 ? 'piece' : 'pieces'}',
-            style: AppTextStyles.body,
-          ),
+          const CouponBox(),
+          const Divider(height: 36, color: AppColors.divider),
+          const PriceDetails(),
           const SizedBox(height: 8),
-          DeliveryLine(rule: delivery, itemsTotal: itemsTotal),
-          Row(
-            children: [
-              const Text('Total', style: TextStyle(fontSize: 16)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  formatPrice(total),
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
+          const DeliveryDate(),
+          const SizedBox(height: 12),
           if (needsSize) ...[
             const Text(
               'Choose a size for each ring and bangle to continue.',
@@ -255,9 +308,24 @@ class _Summary extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          if (hasStockProblem) ...[
+            const Text(
+              'Some pieces are not available. Take them out or choose fewer.',
+              style: TextStyle(color: Colors.redAccent, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (!hasPieces) ...[
+            const Text(
+              'Tick the pieces you want to order.',
+              style: TextStyle(color: Colors.redAccent, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+          ],
           ElevatedButton(
-            onPressed:
-                needsSize ? null : () => navigateTo(Routes.checkoutScreen),
+            onPressed: needsSize || hasStockProblem || !hasPieces
+                ? null
+                : () => navigateTo(Routes.checkoutScreen),
             child: const Text('CONTINUE'),
           ),
           const SizedBox(height: 8),

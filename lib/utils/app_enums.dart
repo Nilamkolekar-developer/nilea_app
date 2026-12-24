@@ -15,8 +15,14 @@ extension SortOptionLabel on SortOption {
   }
 }
 
-enum UserRole { customer, admin }
+/// The names are the same as on the server.
+enum UserRole { customer, admin, manager, delivery }
 
 extension UserRoleLabel on UserRole {
-  String get label => this == UserRole.admin ? 'Admin' : 'Customer';
+  String get label => switch (this) {
+        UserRole.customer => 'Customer',
+        UserRole.admin => 'Admin',
+        UserRole.manager => 'Manager',
+        UserRole.delivery => 'Delivery person',
+      };
 }

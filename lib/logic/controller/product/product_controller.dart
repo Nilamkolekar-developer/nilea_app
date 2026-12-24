@@ -16,10 +16,12 @@ class ProductController extends GetxController {
   }
 
   /// Adds the product, or updates it when [isNew] is false.
+  /// [stockBefore] is the stock before this change.
   /// [newPhoto] is uploaded first and replaces the current photo.
   Future<bool> saveProduct(
     ProductModel product, {
     required bool isNew,
+    required int? stockBefore,
     Uint8List? newPhoto,
   }) {
     return Get.find<StoreController>().saveChange(() async {
@@ -30,7 +32,7 @@ class ProductController extends GetxController {
       if (isNew) {
         await ApiService.addProduct(item);
       } else {
-        await ApiService.updateProduct(item);
+        await ApiService.updateProduct(item, stockBefore);
       }
     });
   }

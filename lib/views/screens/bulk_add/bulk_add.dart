@@ -54,6 +54,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
   final _name = TextEditingController();
   final _price = TextEditingController();
   final _material = TextEditingController();
+  final _stock = TextEditingController();
   final _items = <_NewProduct>[];
   final _styles = <String>{};
 
@@ -74,6 +75,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
     _name.dispose();
     _price.dispose();
     _material.dispose();
+    _stock.dispose();
     for (final item in _items) {
       item.dispose();
     }
@@ -168,6 +170,7 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             category: _category,
             image: image,
             collections: _styles.toList(),
+            stock: int.tryParse(_stock.text),
           ),
         );
         added++;
@@ -278,6 +281,17 @@ class _BulkAddScreenState extends State<BulkAddScreen> {
             enabled: !busy,
             validator: _required,
             decoration: _decoration('Material (e.g. Oxidised metal)'),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _stock,
+            enabled: !busy,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(5),
+            ],
+            decoration: _decoration('Pieces of each one (empty: not counted)'),
           ),
           const SizedBox(height: 16),
           const Text('Styles (choose one or more)'),

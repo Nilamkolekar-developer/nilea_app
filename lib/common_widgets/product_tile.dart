@@ -56,26 +56,46 @@ class ProductAdminActions extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(
+      child: Column(
         children: [
-          _action(
-            icon: Icons.photo_camera_outlined,
-            label: 'Photo',
-            onTap: () => _changePhoto(products),
+          Text(
+            product.stock == null
+                ? 'Stock: not counted'
+                : 'Stock: ${product.stock}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: product.isSoldOut || product.isLow
+                  ? Colors.redAccent
+                  : AppColors.primary,
+            ),
           ),
-          _action(
-            icon: Icons.edit_outlined,
-            label: 'Edit',
-            onTap: () => showProductForm(product: product),
-          ),
-          _action(
-            icon: Icons.delete_outline,
-            label: 'Delete',
-            color: Colors.redAccent,
-            onTap: () => _confirmDelete(products),
-          ),
+          _buttons(products),
         ],
       ),
+    );
+  }
+
+  Widget _buttons(ProductController products) {
+    return Row(
+      children: [
+        _action(
+          icon: Icons.photo_camera_outlined,
+          label: 'Photo',
+          onTap: () => _changePhoto(products),
+        ),
+        _action(
+          icon: Icons.edit_outlined,
+          label: 'Edit',
+          onTap: () => showProductForm(product: product),
+        ),
+        _action(
+          icon: Icons.delete_outline,
+          label: 'Delete',
+          color: Colors.redAccent,
+          onTap: () => _confirmDelete(products),
+        ),
+      ],
     );
   }
 
@@ -103,7 +123,12 @@ class ProductAdminActions extends StatelessWidget {
       url: product.imageUrl,
     );
     if (bytes != null) {
-      await products.saveProduct(product, isNew: false, newPhoto: bytes);
+      await products.saveProduct(
+        product,
+        isNew: false,
+        stockBefore: product.stock,
+        newPhoto: bytes,
+      );
     }
   }
 

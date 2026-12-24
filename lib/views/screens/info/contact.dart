@@ -206,15 +206,15 @@ class _Questions extends StatelessWidget {
   static const _items = [
     (
       'How do I know my order is placed?',
-      'You see an order number right after you order. Then we call you to '
-          'confirm it.',
-      null,
+      'You see an order number right after you order. The status is always on '
+          'the My Orders page.',
+      ('My Orders', Routes.myOrdersScreen),
     ),
     (
-      'Can I change my order?',
-      'Yes, until we send it. Tell us when we call, or contact us with your '
-          'order number.',
-      null,
+      'Can I change or cancel my order?',
+      'You can cancel it on the My Orders page until we send it. To change '
+          'something, message us with your order number.',
+      ('My Orders', Routes.myOrdersScreen),
     ),
     (
       'How do I find my ring size?',
@@ -225,8 +225,8 @@ class _Questions extends StatelessWidget {
     ),
     (
       'How do I return a piece?',
-      'Send us a photo and your order number. Our rules are on the Delivery '
-          'and Returns page.',
+      'Open My Orders and tap Return on a delivered order. Our rules are on '
+          'the Delivery and Returns page.',
       ('Delivery and Returns', Routes.returnsScreen),
     ),
     (

@@ -2,25 +2,28 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:jewellery_app/common_widgets/nila_logo_data.dart';
 
-/// The flower and the name next to each other, without a background. It is
-/// readable on light and dark colours.
+/// The round N and the name next to each other, without a background.
 class NilaLogo extends StatelessWidget {
-  const NilaLogo({super.key, required this.height});
+  const NilaLogo({super.key, required this.height, this.onDark = false});
 
-  static const _ratio = 764 / 288;
-  static final _picture = base64Decode(nilaLogoData);
+  static const _ratio = 796 / 288;
+  static final _light = base64Decode(nilaLogoLight);
+  static final _dark = base64Decode(nilaLogoDark);
 
   final double height;
+
+  /// True if the logo is on a dark colour, such as in the footer.
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     return Image.memory(
-      _picture,
+      onDark ? _dark : _light,
       width: height * _ratio,
       height: height,
       filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
-      semanticLabel: 'Nila',
+      semanticLabel: 'Nila Jewellery',
     );
   }
 }

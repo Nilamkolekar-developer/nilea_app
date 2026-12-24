@@ -20,6 +20,7 @@ class ApiUrls {
   static String get store => '$baseUrl/api/store';
   static String get images => '$baseUrl/api/images';
   static String get products => '$baseUrl/api/products';
+  static String get stock => '$baseUrl/api/stock';
   static String product(int id) => '$products/$id';
   static String hero(int index) => '$baseUrl/api/hero/$index';
   static String category(String name) =>
@@ -30,9 +31,30 @@ class ApiUrls {
   static String review(int id) => '$reviews/$id';
   static String approveReview(int id) => '$reviews/$id/approve';
 
+  static String get team => '$baseUrl/api/team';
+  static String teamName(int id) => '$team/$id/name';
+  static String get deliveries => '$baseUrl/api/deliveries';
+  static String deliveryDone(int id) => '$deliveries/$id/done';
+
+  static String get myOrders => '$baseUrl/api/my-orders';
+  static String get track => '$baseUrl/api/track';
+
+  static String get coupons => '$baseUrl/api/coupons';
+  static String get checkCoupon => '$coupons/check';
+  static String get myCoupons => '$coupons/mine';
+  static String coupon(String code) => '$coupons/$code';
+
   static String get orders => '$baseUrl/api/orders';
   static String order(int id) => '$orders/$id';
   static String orderPaid(int id) => '$orders/$id/paid';
+  static String orderRider(int id) => '$orders/$id/rider';
+  static String orderExpected(int id) => '$orders/$id/expected';
+  static String orderRefunded(int id) => '$orders/$id/refunded';
+  static String cancelOrder(int id) => '$orders/$id/cancel';
+  static String returnOrder(int id) => '$orders/$id/return';
+  static String payOrder(int id) => '$orders/$id/pay';
+  static String checkPayment(int id) => '$orders/$id/pay/check';
+  static String cancelPayment(int id) => '$orders/$id/pay/cancel';
   static String address(double lat, double lng) =>
       '$baseUrl/api/address?lat=$lat&lng=$lng';
 
